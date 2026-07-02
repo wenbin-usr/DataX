@@ -221,21 +221,29 @@ Copyright (C) 2010-2017, Alibaba Group. All Rights Reserved.
 
 
 if __name__ == "__main__":
+    # 打印版权信息
     printCopyright()
+    # 构造命令行参数解析器并解析入参，options 为可选项，args 为位置参数（job 配置文件路径）
     parser = getOptionParser()
     options, args = parser.parse_args(sys.argv[1:])
+    # 同时指定了 reader 和 writer，进入“生成 job 配置模板”模式：依据插件名生成 JSON 模板后退出
     if options.reader is not None and options.writer is not None:
         generateJobConfigTemplate(options.reader, options.writer)
         sys.exit(RET_STATE['OK'])
+    # 非模板生成模式下，必须有且仅有一个位置参数（job 配置文件路径），否则打印帮助并以失败码退出
     if len(args) != 1:
         parser.print_help()
         sys.exit(RET_STATE['FAIL'])
 
+    # 根据解析到的选项与 job 路径，拼装真正要执行的 Java（Engine）启动命令
     startCommand = buildStartCommand(options, args)
     # print startCommand
 
+    # 以 shell 方式拉起 DataX 的 Java 子进程，并注册信号处理以保证信号能透传给子进程
     child_process = subprocess.Popen(startCommand, shell=True)
     register_signal()
+    # 阻塞等待子进程结束，并读取其标准输出 / 错误
     (stdout, stderr) = child_process.communicate()
 
+    # 以子进程的退出码退出当前 Python 脚本，供外部调度系统判断任务成败
     sys.exit(child_process.returncode)
